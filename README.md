@@ -1,2 +1,2 @@
 # plant-generator
-Algorithms for growing / designing plants using ASCII characters in the terminal.
+Algorithms for growing / designing ASCII plants in the terminal.

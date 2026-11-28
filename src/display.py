@@ -8,6 +8,7 @@ def display_soil(soil):
     """
     ...
 
+
 def display_plant(plant):
     """
     Returns soil and its colors in an array.
