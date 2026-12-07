@@ -2,14 +2,25 @@
 Stores classes and functions related to plants and their growth.
 """
 
-class Cell:
+class Root:
     """
-    Stores data related to one plant cell / character.
+    Stores data for a root cell.
+    """
+    ...
+    def __init__(self, char, health, color):
+            self.char = char
+            self.health = health
+            self.color = color
+
+
+class Shoot:
+    """
+    Stores data for a shoot cell.
     """
     def __init__(self, char, health, color):
-        self.char = char
-        self.health = health
-        self.color = color
+            self.char = char
+            self.health = health
+            self.color = color
 
 
 class Plant:
