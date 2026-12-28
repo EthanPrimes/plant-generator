@@ -11,8 +11,9 @@ X_STRETCH = 2
 Y_STRETCH = 2
 ROOT = "root"
 SHOOT = "shoot"
-MAX_GROWTH_AGE = 10
+MAX_GROWTH_AGE = 4
 BROWN = [255, 127, 127]
+DARK_BROWN = [127, 63, 63]
 END_ESCAPE_SEQUENCE = "\033[0m"
 
 
@@ -55,10 +56,14 @@ class Plant:
         self.cells = self.cells | new_cells
 
         # Update cell age, virility
+        self._update_cell_age()
+
+    def _update_cell_age(self):
         for cell in self.cells.values():
-            cell.age += 1
-            if cell.age > MAX_GROWTH_AGE:
-                cell.directions = {}
+                    cell.age += 1
+                    if cell.age > MAX_GROWTH_AGE:
+                        cell.directions = {}
+                        cell.color = DARK_BROWN
 
     def _is_available(self, x, y):
         """
@@ -76,9 +81,10 @@ class Plant:
         elif dx == 0:
             return "|"
         elif dx == dy:
-            return "\\"
-        else:
+            # smaller y is lower
             return "/"
+        else:
+            return "\\"
 
     def display(self):
         # Getting window bounds
@@ -101,9 +107,6 @@ class Plant:
                 + cell.char
                 + END_ESCAPE_SEQUENCE
             )
-
-        # TODO: WHY DO THINGS PRINT BACKWARDS?
-        print(output)
 
         output_string = ""
         for row in output[::-1]:
