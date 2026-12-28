@@ -9,20 +9,22 @@ from time import sleep
 
 X_STRETCH = 2
 Y_STRETCH = 2
-ROOT = "root"
-SHOOT = "shoot"
-MAX_GROWTH_AGE = 4
+MAX_GROWTH_AGE = 6
 BROWN = [255, 127, 127]
 DARK_BROWN = [127, 63, 63]
+GREEN = [63, 191, 63]
 END_ESCAPE_SEQUENCE = "\033[0m"
+ROOT = 0
+SHOOT = 1
+SEED = -1
 
 
 @dataclasses.dataclass
 class Cell:
     char: str  # ASCII character
-    # cell_type: str  # ROOT, SHOOT
+    cell_type: int  # ROOT, SHOOT
     # Tracks probability of cell growing in any of the 8 directions
-    directions: dict
+    directions: dict = dataclasses.field(default_factory=dict)
     color: list[int] = dataclasses.field(default_factory=lambda: BROWN)
     age: int = 0
     # Add max number of splitting
@@ -47,11 +49,27 @@ class Plant:
         D = [-1, 0, 1]
         new_cells = dict()
         for (x, y), cell in self.cells.items():
+            # TODO: This logic isn't working
+            # Prevent roots from growing up, shoots from growing down
+            for (dx, dy), _ in cell.directions.items():
+                if y < 0 and dy > 0:
+                    cell.directions[(dx, dy)] = 0
+                elif y > 0 and dy < 0:
+                    cell.directions[(dx, dy)] = 0
+
             for dx, dy in product(D, D):
                 # TODO: Fix this mess
                 if self._is_available(x+dx, y+dy) and random() <= self.cells[(x, y)].directions.get((dx, dy), 0):
                     char = self._get_root_char(dx, dy)
-                    new_cells[(x+dx, y+dy)] = Cell(char, cell.directions)
+
+                    if y+dy > 0:
+                        cell_type = SHOOT
+                        cell_color = GREEN
+                    else:
+                        cell_type = ROOT
+                        cell_color = BROWN
+
+                    new_cells[(x+dx, y+dy)] = Cell(char, cell_type, cell.directions.copy(), cell_color)
 
         self.cells = self.cells | new_cells
 
@@ -109,6 +127,7 @@ class Plant:
             )
 
         output_string = ""
+        # Reverse so that positive y points upwards
         for row in output[::-1]:
             output_string += "".join(row)
             output_string += "\n"
@@ -132,20 +151,29 @@ if __name__ == "__main__":
     # TODO: Make a function to generate random cells / plants / seeds
     # Here, "seed" refers to a plant with only one piece
     distro = {
+        (1, 1): 1/16,
+        (-1, 1): 1/16,
+        (0, 1): 1/6,
         (-1, 0): 0,
         (-1, -1): 1/4,
         (0, -1): 0,
         (1, -1): 1/4,
         (1, 0): 0,
     }
-    seed = Cell("#", distro)
+    # distro = {
+    #     (0, 1): 1,
+    #     (0, -1): 1,
+    # }
+    seed = Cell("#", SEED, distro)
     plant = Plant({(0, 0): seed})
     try:
         deactivate_cursor()
         while True:
             clear_screen()
             plant.display()
-            sleep(0.5)
+            # for (x, y), cell in plant.cells.items():
+            #     print(f"({x}, {y}): {cell.directions}\n")
+            sleep(1)
             plant.update_plant()
     finally:
         reactivate_cursor()
