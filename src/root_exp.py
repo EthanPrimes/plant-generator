@@ -1,23 +1,31 @@
 """
 Testing root generation.
 """
-from dataclasses import dataclass
+import dataclasses
 from itertools import product
 from random import random
+import subprocess
 from time import sleep
 
-STRETCH = 5
+X_STRETCH = 2
+Y_STRETCH = 2
 ROOT = "root"
 SHOOT = "shoot"
+MAX_GROWTH_AGE = 10
+BROWN = [255, 127, 127]
+END_ESCAPE_SEQUENCE = "\033[0m"
 
 
-@dataclass
+@dataclasses.dataclass
 class Cell:
     char: str  # ASCII character
     # cell_type: str  # ROOT, SHOOT
     # Tracks probability of cell growing in any of the 8 directions
     directions: dict
-    color: str = "BROWN"
+    color: list[int] = dataclasses.field(default_factory=lambda: BROWN)
+    age: int = 0
+    # Add max number of splitting
+    # Have directions change based on seed age
 
 
 class Plant:
@@ -46,6 +54,12 @@ class Plant:
 
         self.cells = self.cells | new_cells
 
+        # Update cell age, virility
+        for cell in self.cells.values():
+            cell.age += 1
+            if cell.age > MAX_GROWTH_AGE:
+                cell.directions = {}
+
     def _is_available(self, x, y):
         """
         Determines if a cell can grow in position (x, y).
@@ -66,45 +80,69 @@ class Plant:
         else:
             return "/"
 
+    def display(self):
+        # Getting window bounds
+        all_x = [x for x, _ in self.cells.keys()]
+        all_y = [y for _, y in self.cells.keys()]
 
-def display(plant):
-    # Getting window bounds
-    all_x = [x for x, _ in plant.cells.keys()]
-    all_y = [y for _, y in plant.cells.keys()]
-    x_diff = (max(all_x) - min(all_x)) // 2
-    y_diff = (max(all_y) - min(all_y)) // 2
-    min_x, max_x = min(all_x) - STRETCH - x_diff, max(all_x) + STRETCH + x_diff
-    min_y, max_y = min(all_y) - STRETCH - y_diff, max(all_y) + STRETCH + y_diff
+        # TODO: Keep plant at least 1 pixel away from sides
+        extra_stretch = ...
 
-    # Building the output and displaying it
-    output = [[" " for _ in range(max_x - min_x)] for _ in range(max_y - min_y)]
-    for (x, y), cell in plant.cells.items():
-        output[y + STRETCH][x + STRETCH] = cell.char
+        min_x, max_x = min(all_x), max(all_x)
+        min_y, max_y = min(all_y), max(all_y)
 
-    output_string = ""
-    for row in output:
-        output_string += "".join(row)
-        output_string += "\n"
+        # Building the output and displaying it
+        output = [[" " for _ in range(max_x - min_x + 2 * X_STRETCH)] for _ in range(max_y - min_y + 2 * Y_STRETCH)]
+        for (x, y), cell in self.cells.items():
+            # Building character and color
+            r, g, b = cell.color
+            output[y + Y_STRETCH - min_y][x + X_STRETCH - min_x] = (
+                f"\033[38;2;{r};{g};{b}m"
+                + cell.char
+                + END_ESCAPE_SEQUENCE
+            )
 
-    # Eliminate last line break
-    output_string = output_string[:-1]
-    output_string = output_string[::-1]
-    print(output_string)
+        # TODO: WHY DO THINGS PRINT BACKWARDS?
+        print(output)
+
+        output_string = ""
+        for row in output[::-1]:
+            output_string += "".join(row)
+            output_string += "\n"
+
+        # Eliminate last line break
+        output_string = output_string[:-1]
+        print(output_string)
+
+
+def deactivate_cursor():
+    subprocess.run(["printf", "\033[?25l"])
+
+def reactivate_cursor():
+    subprocess.run(["printf", "\033[?25h"])
+
+def clear_screen():
+    subprocess.run(["clear; clear"], shell=True)
 
 
 if __name__ == "__main__":
     # TODO: Make a function to generate random cells / plants / seeds
     # Here, "seed" refers to a plant with only one piece
     distro = {
-        (-1, 0): 1/32,
-        (-1, -1): 1/16,
-        (0, -1): 1/16,
-        (1, -1): 1/16,
-        (1, 0): 1/32,
+        (-1, 0): 0,
+        (-1, -1): 1/4,
+        (0, -1): 0,
+        (1, -1): 1/4,
+        (1, 0): 0,
     }
     seed = Cell("#", distro)
     plant = Plant({(0, 0): seed})
-    while True:
-        display(plant)
-        sleep(1)
-        plant.update_plant()
+    try:
+        deactivate_cursor()
+        while True:
+            clear_screen()
+            plant.display()
+            sleep(0.5)
+            plant.update_plant()
+    finally:
+        reactivate_cursor()
